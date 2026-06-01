@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block title %}SHLOKA — Ancient words. Timeless practice.{% endblock %}
+
+{% block content %}
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-om">ॐ</div>
+  <h1>Ś<span>hloka</span></h1>
+  <p class="hero-tag">Ancient words. Timeless practice.</p>
+  <div class="hero-search">
+    <span class="hero-search-icon">⌕</span>
+    <form action="{{ url_for('search') }}" method="get">
+      <input type="text" name="q" placeholder="Search by shloka, chapter, or scripture…" autocomplete="off" />
+    </form>
+  </div>
+  <div class="hero-btns">
+    {% if categories %}
+    <a href="{{ url_for('category', slug=categories[0].slug) }}" class="btn btn-primary btn-lg">Start Learning</a>
+    {% endif %}
+    <a href="{{ url_for('search', q='') }}" class="btn btn-ghost btn-lg">Browse Shlokas</a>
+  </div>
+</div>
+
+<!-- FEATURED -->
+{% if featured %}
+<div class="featured">
+  <div class="featured-inner">
+    <a href="{{ url_for('watch', slug=featured.slug) }}" class="featured-video">
+      <div class="featured-video-bg" style="background: linear-gradient(135deg, #0A1520, {{ featured.category.color_bg if featured.category else '#0A0A09' }});">
+        <div class="featured-vid-text">{{ featured.sanskrit_text[:60] }}…</div>
+      </div>
+      <div class="featured-play-overlay">
+        <div class="featured-play-btn">▶</div>
+      </div>
+    </a>
+    <div class="featured-info">
+      <div class="featured-badge">✦ Featured Today</div>
+      {% if featured.category %}
+      <div class="featured-cat">
+        <span class="chip" style="background: {{ featured.category.color_bg }}; color: {{ featured.category.color_accent }};">
+          {{ featured.category.icon }} {{ featured.category.name }}
+        </span>
+      </div>
+      {% endif %}
+      <h2 class="featured-title">{{ featured.title }}</h2>
+      <div class="featured-sanskrit">{{ featured.sanskrit_text.split('\n')[0] }}</div>
+      <div class="featured-translation">{{ (featured.translation_english or '')[:140] }}…</div>
+      <a href="{{ url_for('watch', slug=featured.slug) }}" class="btn btn-primary">▶ Watch Now</a>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- CATEGORIES -->
+<div class="section">
+  <div class="section-title">Browse by Scripture</div>
+  <div class="section-sub">{{ categories|length }} scriptures · Thousands of verses</div>
+  <div class="cat-grid">
+    {% for cat in categories %}
+    <a href="{{ url_for('category', slug=cat.slug) }}" class="cat-card">
+      <div class="cat-accent-bar" style="background: {{ cat.color_accent }};"></div>
+      <span class="cat-icon">{{ cat.icon }}</span>
+      <div class="cat-name">{{ cat.name }}</div>
+      <div class="cat-desc">{{ (cat.description or '')[:100] }}</div>
+      <div class="cat-count" style="color: {{ cat.color_accent }};">{{ cat.total_shlokas }} Shlokas</div>
+    </a>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- RECENTLY PUBLISHED -->
+{% if recent %}
+<div class="section" style="padding-top:0">
+  <div class="section-title">Recently Published</div>
+  <div class="section-sub">Fresh wisdom added to the library</div>
+  <div class="shloka-row">
+    {% for s in recent %}
+    {% include "_shloka_card.html" %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- MOST WATCHED -->
+{% if popular %}
+<div class="section" style="padding-top:0">
+  <div class="section-title">Most Watched</div>
+  <div class="section-sub">Beloved by learners worldwide</div>
+  <div class="shloka-row">
+    {% for s in popular %}
+    {% include "_shloka_card.html" %}
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
+<!-- PROGRESS BANNER (logged in) -->
+{% if current_user.is_authenticated %}
+<div class="progress-banner">
+  <div class="progress-banner-text" style="flex:1">
+    <h3>Continue your journey 🙏</h3>
+    <p>Keep the practice alive — one shloka at a time.</p>
+  </div>
+  <a href="{{ url_for('profile') }}" class="btn btn-ghost">View My Progress</a>
+  {% if featured %}
+  <a href="{{ url_for('watch', slug=featured.slug) }}" class="btn btn-primary">▶ Continue Learning</a>
+  {% endif %}
+</div>
+{% endif %}
+
+{% endblock %}

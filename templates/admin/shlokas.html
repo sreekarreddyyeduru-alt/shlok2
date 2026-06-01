@@ -1,0 +1,84 @@
+{% extends "admin/base.html" %}
+{% block title %}All Shlokas | SHLOKA Creator{% endblock %}
+
+{% block admin_content %}
+<div class="admin-title">All Shlokas</div>
+<div class="admin-sub">{{ shlokas|length }} total · {{ shlokas|selectattr('is_published')|list|length }} published</div>
+
+<div style="display:flex;gap:10px;margin-bottom:18px;align-items:center;flex-wrap:wrap;">
+  <a href="{{ url_for('admin_upload') }}" class="btn btn-primary btn-sm">+ Upload New</a>
+  <input class="form-input" type="text" id="filter-input" placeholder="Filter by title…"
+         oninput="filterTable()" style="max-width:220px;" />
+</div>
+
+<div class="data-table-wrap">
+  <table class="data-table" id="shlokas-table">
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Scripture</th>
+        <th>Chapter</th>
+        <th>Status</th>
+        <th>Views</th>
+        <th>Difficulty</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for s in shlokas %}
+      <tr class="shloka-row-data" data-title="{{ s.title|lower }}">
+        <td>
+          <div style="font-family:var(--font-d);font-size:14px;color:var(--text1);">{{ s.title }}</div>
+          <div style="font-size:11px;color:var(--text3);">{{ s.shloka_number }}</div>
+        </td>
+        <td style="color:var(--text2)">
+          {% if s.category %}
+          <span style="color:{{ s.category.color_accent }};">{{ s.category.icon }}</span> {{ s.category.name }}
+          {% else %}—{% endif %}
+        </td>
+        <td style="color:var(--text3);font-size:12px;">
+          {{ s.chapter.title[:30] if s.chapter else '—' }}
+        </td>
+        <td>
+          <span class="status-badge {% if s.is_published %}status-published{% else %}status-draft{% endif %}">
+            {{ 'Published' if s.is_published else 'Draft' }}
+          </span>
+          {% if s.is_featured %}<br><span class="status-badge status-featured" style="margin-top:3px;">★</span>{% endif %}
+        </td>
+        <td>{{ s.view_count }}</td>
+        <td>
+          <span class="chip chip-{{ s.difficulty_level }}" style="font-size:10px;">{{ s.difficulty_level.capitalize() }}</span>
+        </td>
+        <td>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <a href="{{ url_for('watch', slug=s.slug) }}" class="btn btn-ghost btn-sm">View</a>
+            <a href="{{ url_for('admin_edit', sid=s.id) }}" class="btn btn-ghost btn-sm">Edit</a>
+            <form method="post" action="{{ url_for('admin_toggle_publish', sid=s.id) }}" style="display:inline;">
+              <button type="submit" class="btn btn-ghost btn-sm">
+                {{ 'Unpublish' if s.is_published else 'Publish' }}
+              </button>
+            </form>
+            <form method="post" action="{{ url_for('admin_delete', sid=s.id) }}"
+                  onsubmit="return confirm('Delete &quot;{{ s.title }}&quot;? This cannot be undone.')"
+                  style="display:inline;">
+              <button type="submit" class="btn btn-danger btn-sm">Delete</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function filterTable() {
+  const q = document.getElementById('filter-input').value.toLowerCase();
+  document.querySelectorAll('.shloka-row-data').forEach(row => {
+    row.style.display = row.dataset.title.includes(q) ? '' : 'none';
+  });
+}
+</script>
+{% endblock %}

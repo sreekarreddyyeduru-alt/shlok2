@@ -1,0 +1,432 @@
+{% extends "base.html" %}
+{% block title %}{{ shloka.title }} | SHLOKA{% endblock %}
+
+{% block content %}
+<div class="watch-layout">
+
+  <!-- MAIN -->
+  <div class="watch-main">
+
+    <!-- BREADCRUMB -->
+    <div class="breadcrumb">
+      <a href="{{ url_for('index') }}">Home</a>
+      {% if shloka.category %} › <a href="{{ url_for('category', slug=shloka.category.slug) }}">{{ shloka.category.name }}</a>{% endif %}
+      {% if shloka.chapter %} › <span style="color:var(--text2)">{{ shloka.chapter.title }}</span>{% endif %}
+      › <span>{{ shloka.shloka_number }}</span>
+    </div>
+
+    <!-- VIDEO -->
+    <div class="video-wrap">
+      {% if shloka.video_filename %}
+      <video id="main-video" controls preload="metadata"
+             src="{{ url_for('serve_video', filename=shloka.video_filename) }}"
+             {% if shloka.thumbnail_filename %}poster="{{ url_for('serve_thumb', filename=shloka.thumbnail_filename) }}"{% endif %}>
+        Your browser does not support the video tag.
+      </video>
+      {% else %}
+      <div class="video-no-video">
+        <div class="video-no-video-text">{{ shloka.sanskrit_text }}</div>
+        <p style="font-size:13px;color:var(--text3);margin-top:8px;">No video uploaded for this shloka yet.</p>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <a href="{{ url_for('admin_edit', sid=shloka.id) }}" class="btn btn-ghost btn-sm" style="margin-top:12px;">⬆ Upload Video</a>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- PROGRESS BAR (for logged-in users who are watching) -->
+    {% if current_user.is_authenticated and user_progress %}
+    <div class="watch-progress-bar" title="{{ user_progress.watch_percent }}% watched">
+      <div class="watch-progress-fill" id="progress-indicator" style="width:{{ user_progress.watch_percent }}%;"></div>
+    </div>
+    {% elif current_user.is_authenticated %}
+    <div class="watch-progress-bar">
+      <div class="watch-progress-fill" id="progress-indicator" style="width:0%;"></div>
+    </div>
+    {% endif %}
+
+    <!-- META ROW -->
+    <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+      {% if shloka.category %}
+      <span class="chip" style="background:{{ shloka.category.color_bg }};color:{{ shloka.category.color_accent }};">
+        {{ shloka.category.icon }} {{ shloka.category.name }}
+      </span>
+      {% endif %}
+      <span class="chip chip-{{ shloka.difficulty_level }}">
+        {% if shloka.difficulty_level == 'beginner' %}🌱{% elif shloka.difficulty_level == 'intermediate' %}🌿{% else %}🌳{% endif %}
+        {{ shloka.difficulty_level.capitalize() }}
+      </span>
+      <span style="font-size:12px;color:var(--text3);">👁 {{ shloka.view_count }} views</span>
+      <span style="font-size:12px;color:var(--text3);">⏱ {{ shloka.duration_str() }}</span>
+      {% if user_progress and user_progress.is_completed %}
+      <span style="font-size:12px;color:var(--success);font-weight:600;">✓ Completed</span>
+      {% endif %}
+    </div>
+
+    <!-- TITLE -->
+    <h1 class="watch-title">{{ shloka.title }}</h1>
+
+    <!-- REACTIONS + ACTIONS -->
+    <div class="reactions">
+      {% set rmap = [('namaste','🙏','Namaste'),('love','❤️','Love'),('enlightened','🕉️','Enlightened'),('inspiring','✨','Inspiring')] %}
+      {% for rtype, emoji, label in rmap %}
+      <button class="reaction-btn {% if user_reaction and user_reaction.reaction_type == rtype %}active{% endif %}"
+              data-type="{{ rtype }}" onclick="doReact('{{ rtype }}', {{ shloka.id }})">
+        {{ emoji }} <span id="react-{{ rtype }}">{{ reactions[rtype] }}</span>
+      </button>
+      {% endfor %}
+      <button class="action-btn {% if user_bookmarked %}bookmarked{% endif %}"
+              id="bookmark-btn" onclick="doBookmark({{ shloka.id }})">
+        {% if user_bookmarked %}🔖 Saved{% else %}🔖 Save{% endif %}
+      </button>
+      <button class="action-btn" onclick="copyLink(this)">🔗 Share</button>
+      {% if current_user.is_authenticated and current_user.is_admin %}
+      <a href="{{ url_for('admin_edit', sid=shloka.id) }}" class="action-btn" style="margin-left:auto;">✏️ Edit Shloka</a>
+      {% endif %}
+    </div>
+
+    <!-- SANSKRIT -->
+    <div class="info-block">
+      <div class="info-label">
+        <span>Sanskrit</span>
+        <span class="info-label-copy" onclick="copyText('{{ shloka.sanskrit_text|replace("'","\'") }}', this)">Copy ℂ</span>
+      </div>
+      <div class="sanskrit-text">{{ shloka.sanskrit_text }}</div>
+    </div>
+
+    <!-- TRANSLITERATION -->
+    {% if shloka.transliteration %}
+    <div class="info-block">
+      <div class="info-label">
+        <span>Transliteration</span>
+        <span class="info-label-copy" onclick="copyText('{{ shloka.transliteration|replace("'","\'") }}', this)">Copy ℂ</span>
+      </div>
+      <div class="transliteration-text">{{ shloka.transliteration }}</div>
+    </div>
+    {% endif %}
+
+    <!-- WORD BY WORD -->
+    {% set wbw = shloka.get_word_by_word() %}
+    {% if wbw %}
+    <div class="info-block">
+      <div class="info-label"><span>Word by Word</span></div>
+      <table class="word-table">
+        <thead>
+          <tr><th>Sanskrit</th><th>Transliteration</th><th>Meaning</th></tr>
+        </thead>
+        <tbody>
+          {% for w in wbw %}
+          <tr>
+            <td class="word-san">{{ w.word }}</td>
+            <td style="font-style:italic;color:var(--text2)">{{ w.translit }}</td>
+            <td>{{ w.meaning }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+
+    <!-- TRANSLATION -->
+    {% if shloka.translation_english %}
+    <div class="info-block">
+      <div class="info-label"><span>Meaning</span></div>
+      <div class="translation-card">{{ shloka.translation_english }}</div>
+    </div>
+    {% endif %}
+
+    <!-- COMMENTARY -->
+    {% if shloka.commentary %}
+    <div class="info-block">
+      <div class="info-label"><span>Commentary</span></div>
+      <button class="commentary-toggle" id="comm-btn" onclick="toggleCommentary()">
+        ▶ Read Commentary
+      </button>
+      <div class="commentary-body" id="commentary-body">{{ shloka.commentary }}</div>
+    </div>
+    {% endif %}
+
+    <!-- TAGS -->
+    {% if shloka.get_tags() %}
+    <div class="info-block" style="border-top:1px solid var(--border1);padding:18px 0 0;">
+      <div class="info-label"><span>Tags</span></div>
+      <div class="tags-row">
+        {% for tag in shloka.get_tags() %}
+        <a href="{{ url_for('search', q=tag) }}" class="tag">{{ tag }}</a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <!-- NEXT SHLOKA IN CHAPTER -->
+    {% if related %}
+    <div style="margin-top:28px;padding:18px;background:var(--bg2);border:1px solid var(--border1);border-radius:var(--r12);display:flex;align-items:center;justify-content:space-between;gap:16px;">
+      <div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">Up next in {{ shloka.chapter.title if shloka.chapter else 'this scripture' }}</div>
+        <div style="font-family:var(--font-d);font-size:16px;font-weight:600;">{{ related[0].title }}</div>
+      </div>
+      <a href="{{ url_for('watch', slug=related[0].slug) }}" class="btn btn-primary btn-sm" style="flex-shrink:0;">Next →</a>
+    </div>
+    {% endif %}
+
+    <!-- COMMENTS -->
+    <div class="comments-section">
+      <div style="font-family:var(--font-d);font-size:24px;font-weight:700;margin-bottom:20px;">
+        Comments
+        <span style="font-size:15px;color:var(--text3);font-family:var(--font-b);font-weight:400;">({{ comments|length }})</span>
+      </div>
+
+      {% if current_user.is_authenticated %}
+      <div class="comment-input-row">
+        <div class="comment-avatar">{{ current_user.get_initials() }}</div>
+        <div style="flex:1;">
+          <textarea class="form-input form-textarea" id="comment-input" rows="3"
+                    placeholder="Share your reflections on this shloka…"
+                    style="height:72px;"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;">
+            <button class="btn btn-primary btn-sm" onclick="postComment({{ shloka.id }})">Post Comment</button>
+            <button class="btn btn-ghost btn-sm" onclick="document.getElementById('comment-input').value=''">Clear</button>
+          </div>
+        </div>
+      </div>
+      {% else %}
+      <div style="background:var(--bg3);border:1px solid var(--border1);border-radius:var(--r8);padding:16px;margin-bottom:24px;font-size:13px;color:var(--text3);">
+        <a href="{{ url_for('signin') }}" style="color:var(--brand);">Sign in</a> to share your reflections on this shloka.
+      </div>
+      {% endif %}
+
+      <div id="comments-list">
+        {% for c in comments %}
+        {% set bg_color = 'var(--brand-dark)' if c.author.is_admin else 'var(--bg4)' %}
+        {% set text_color = 'var(--brand)' if c.author.is_admin else 'var(--text2)' %}
+        <div class="comment" id="comment-{{ c.id }}">
+          <div class="comment-avatar" style="background:{{ bg_color }};color:{{ text_color }};">
+            {{ c.author.get_initials() }}
+          </div>
+          <div class="comment-body">
+            <div class="comment-name">
+              {{ c.author.display_name or c.author.username }}
+              {% if c.author.is_admin %}<span class="creator-badge">CREATOR</span>{% endif %}
+              {% if c.is_pinned %}<span class="pinned-badge">📌 Pinned</span>{% endif %}
+            </div>
+            <div class="comment-text">{{ c.content }}</div>
+            <div style="display:flex;align-items:center;gap:14px;margin-top:6px;">
+              <div class="comment-time">{{ c.created_at.strftime('%b %d, %Y') }}</div>
+              {% if current_user.is_authenticated %}
+              <div class="comment-actions">
+                {% if current_user.is_admin %}
+                <form method="post" action="{{ url_for('admin_pin_comment', cid=c.id) }}" style="display:inline;">
+                  <button type="submit" class="comment-action-btn">{{ '📌 Unpin' if c.is_pinned else '📌 Pin' }}</button>
+                </form>
+                {% endif %}
+                {% if current_user.is_admin or c.user_id == current_user.id %}
+                <form method="post" action="{{ url_for('delete_comment', cid=c.id) }}" style="display:inline;"
+                      onsubmit="return confirm('Delete this comment?')">
+                  <button type="submit" class="comment-action-btn">🗑 Delete</button>
+                </form>
+                {% endif %}
+              </div>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+
+        {% if not comments %}
+        <div style="text-align:center;padding:32px;color:var(--text3);">
+          <div style="font-size:32px;margin-bottom:10px;">💬</div>
+          <div>Be the first to share your reflection on this shloka.</div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+  </div><!-- /watch-main -->
+
+  <!-- SIDEBAR -->
+  <div class="watch-sidebar">
+    <div class="sidebar-label">Up Next</div>
+    {% if shloka.chapter %}
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.5;">{{ shloka.chapter.title }}</div>
+    {% endif %}
+
+    {% for r in related %}
+    <a href="{{ url_for('watch', slug=r.slug) }}"
+       class="related-item {% if r.id == shloka.id %}now-playing{% endif %}">
+      <div class="related-thumb" style="background:{{ r.category.color_bg if r.category else '#111' }};">
+        {% if r.thumbnail_filename %}
+        <img src="{{ url_for('serve_thumb', filename=r.thumbnail_filename) }}" alt=""
+             style="width:100%;height:100%;object-fit:cover;" />
+        {% else %}
+        <span style="font-family:var(--font-dev);font-size:14px;color:{{ r.category.color_accent if r.category else '#C8956C' }};opacity:.45;">ॐ</span>
+        {% endif %}
+      </div>
+      <div style="flex:1;min-width:0;">
+        <div class="related-title">{{ r.title }}</div>
+        <div class="related-meta">{{ r.duration_str() }} · {{ r.shloka_number }}</div>
+        {% if r.id == shloka.id %}
+        <div style="font-size:10px;color:var(--brand);font-weight:600;margin-top:3px;">▶ Now Playing</div>
+        {% endif %}
+      </div>
+    </a>
+    {% else %}
+    <div style="font-size:13px;color:var(--text3);padding:10px 0;">No related shlokas found.</div>
+    {% endfor %}
+
+    {% if shloka.category %}
+    <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border1);">
+      <a href="{{ url_for('category', slug=shloka.category.slug) }}"
+         style="font-size:12px;color:var(--brand);display:flex;align-items:center;gap:4px;">
+        Browse all {{ shloka.category.name }} shlokas →
+      </a>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// ── REACTIONS ──────────────────────────────────────────
+async function doReact(type, shlokaId) {
+  {% if not current_user.is_authenticated %}
+  window.location = '{{ url_for("signin") }}?next=' + encodeURIComponent(window.location.pathname);
+  return;
+  {% endif %}
+  const resp = await fetch(`/api/react/${shlokaId}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({type})
+  });
+  const data = await resp.json();
+  if (data.ok) {
+    for (const [rt, cnt] of Object.entries(data.counts)) {
+      const el = document.getElementById(`react-${rt}`);
+      if (el) el.textContent = cnt;
+    }
+    document.querySelectorAll('.reaction-btn').forEach(b => b.classList.remove('active'));
+    if (data.active) {
+      document.querySelector(`[data-type="${type}"]`)?.classList.add('active');
+    }
+  }
+}
+
+// ── BOOKMARK ───────────────────────────────────────────
+async function doBookmark(shlokaId) {
+  {% if not current_user.is_authenticated %}
+  window.location = '{{ url_for("signin") }}?next=' + encodeURIComponent(window.location.pathname);
+  return;
+  {% endif %}
+  const resp = await fetch(`/api/bookmark/${shlokaId}`, {method: 'POST'});
+  const data = await resp.json();
+  if (data.ok) {
+    const btn = document.getElementById('bookmark-btn');
+    btn.textContent = data.bookmarked ? '🔖 Saved' : '🔖 Save';
+    btn.classList.toggle('bookmarked', data.bookmarked);
+    showToast(data.bookmarked ? 'Bookmarked! 🔖' : 'Bookmark removed');
+  }
+}
+
+// ── COPY LINK ──────────────────────────────────────────
+function copyLink(btn) {
+  navigator.clipboard.writeText(window.location.href).then(() => {
+    const orig = btn.textContent;
+    btn.textContent = '✓ Link Copied!';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+}
+
+function copyText(text, el) {
+  navigator.clipboard.writeText(text).then(() => {
+    const orig = el.textContent;
+    el.textContent = 'Copied! ✓';
+    setTimeout(() => el.textContent = orig, 2000);
+  });
+}
+
+// ── COMMENTARY TOGGLE ──────────────────────────────────
+function toggleCommentary() {
+  const body = document.getElementById('commentary-body');
+  const btn  = document.getElementById('comm-btn');
+  body.classList.toggle('open');
+  btn.textContent = body.classList.contains('open') ? '▼ Hide Commentary' : '▶ Read Commentary';
+}
+
+// ── POST COMMENT ───────────────────────────────────────
+async function postComment(shlokaId) {
+  const input   = document.getElementById('comment-input');
+  const content = input.value.trim();
+  if (!content) {
+    input.focus();
+    input.style.borderColor = 'var(--error)';
+    setTimeout(() => input.style.borderColor = '', 2000);
+    return;
+  }
+  const btn = event.target;
+  btn.disabled = true; btn.textContent = 'Posting…';
+  const resp = await fetch(`/api/comment/${shlokaId}`, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({content})
+  });
+  const data = await resp.json();
+  btn.disabled = false; btn.textContent = 'Post Comment';
+  if (data.ok) {
+    input.value = '';
+    const list = document.getElementById('comments-list');
+    // Remove "no comments" placeholder
+    const empty = list.querySelector('[style*="text-align:center"]');
+    if (empty) empty.remove();
+
+    const bgColor   = data.is_admin ? 'var(--brand-dark)' : 'var(--bg4)';
+    const textColor = data.is_admin ? 'var(--brand)'      : 'var(--text2)';
+    const div = document.createElement('div');
+    div.className = 'comment';
+    div.innerHTML = `
+      <div class="comment-avatar" style="background:${bgColor};color:${textColor};">${data.initials}</div>
+      <div class="comment-body">
+        <div class="comment-name">
+          ${data.author}
+          ${data.is_admin ? '<span class="creator-badge">CREATOR</span>' : ''}
+        </div>
+        <div class="comment-text">${data.content.replace(/</g,'&lt;').replace(/>/g,'&gt;')}</div>
+        <div class="comment-time">Just now</div>
+      </div>`;
+    list.prepend(div);
+    showToast('Comment posted! 💬');
+  }
+}
+
+// ── VIDEO PROGRESS TRACKING ────────────────────────────
+{% if current_user.is_authenticated %}
+const video = document.getElementById('main-video');
+const progressBar = document.getElementById('progress-indicator');
+let lastReportedPct = {{ user_progress.watch_percent if user_progress else 0 }};
+let completedShown = {{ 'true' if user_progress and user_progress.is_completed else 'false' }};
+
+if (video) {
+  video.addEventListener('timeupdate', () => {
+    if (!video.duration) return;
+    const pct = Math.floor((video.currentTime / video.duration) * 100);
+    // Update visual bar
+    if (progressBar) progressBar.style.width = Math.max(pct, lastReportedPct) + '%';
+    // Report every 10%
+    if (pct >= lastReportedPct + 10 || pct === 100) {
+      lastReportedPct = pct;
+      fetch(`/api/progress/{{ shloka.id }}`, {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({percent: pct})
+      }).then(r => r.json()).then(d => {
+        if (d.completed && !completedShown) {
+          completedShown = true;
+          showToast('✓ Shloka marked as completed! 🙏');
+        }
+      });
+    }
+  });
+}
+{% endif %}
+</script>
+{% endblock %}

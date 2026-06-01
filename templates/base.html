@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>{% block title %}SHLOKA — Ancient words. Timeless practice.{% endblock %}</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400;1,600&family=DM+Sans:wght@300;400;500;600&family=Noto+Sans+Devanagari:wght@400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="{{ url_for('static', filename='css/main.css') }}" />
+{% block head %}{% endblock %}
+</head>
+<body>
+
+<!-- NAVBAR -->
+<nav class="navbar" id="navbar">
+  <a href="{{ url_for('index') }}" class="navbar-logo">Ś<span>hloka</span></a>
+
+  <form class="navbar-search" action="{{ url_for('search') }}" method="get">
+    <span class="search-icon">⌕</span>
+    <input type="text" name="q" placeholder="Search shlokas, chapters, scriptures…"
+           value="{{ request.args.get('q','') }}" autocomplete="off" />
+  </form>
+
+  <div class="navbar-right">
+    <!-- Scripture links — desktop only -->
+    <div class="nav-cats">
+      {% for cat in categories %}
+      <a href="{{ url_for('category', slug=cat.slug) }}"
+         class="nav-link {% if request.endpoint == 'category' and request.view_args.get('slug') == cat.slug %}active{% endif %}">
+        {{ cat.icon }} {{ cat.name }}
+      </a>
+      {% endfor %}
+    </div>
+
+    {% if current_user.is_authenticated %}
+      {% if current_user.is_admin %}
+      <a href="{{ url_for('admin_dashboard') }}" class="btn btn-ghost btn-sm">⚡ Creator</a>
+      {% endif %}
+      <div class="nav-avatar-wrap">
+        <div class="nav-avatar" onclick="toggleMenu(this)">{{ current_user.get_initials() }}</div>
+        <div class="nav-dropdown" id="nav-dropdown">
+          <div class="nav-dropdown-user">
+            <strong>{{ current_user.display_name or current_user.username }}</strong>
+            <span>{{ current_user.email }}</span>
+          </div>
+          <hr class="nav-dropdown-hr" />
+          <a href="{{ url_for('profile') }}">👤 My Journey</a>
+          {% if current_user.is_admin %}
+          <a href="{{ url_for('admin_dashboard') }}">⚡ Creator Dashboard</a>
+          {% endif %}
+          <hr class="nav-dropdown-hr" />
+          <a href="{{ url_for('signout') }}">↩ Sign Out</a>
+        </div>
+      </div>
+    {% else %}
+      <a href="{{ url_for('signin') }}" class="btn btn-ghost btn-sm">Sign In</a>
+      <a href="{{ url_for('signup') }}" class="btn btn-primary btn-sm">Get Started</a>
+    {% endif %}
+
+    <!-- Mobile hamburger -->
+    <button class="hamburger" onclick="toggleMobileMenu()" aria-label="Menu">
+      <span></span><span></span><span></span>
+    </button>
+  </div>
+</nav>
+
+<!-- MOBILE MENU -->
+<div class="mobile-menu" id="mobile-menu">
+  <div class="mobile-menu-inner">
+    <div class="mobile-menu-label">Scriptures</div>
+    {% for cat in categories %}
+    <a href="{{ url_for('category', slug=cat.slug) }}" onclick="closeMobileMenu()">
+      {{ cat.icon }} {{ cat.name }}
+    </a>
+    {% endfor %}
+    <div class="mobile-menu-label" style="margin-top:14px;">Account</div>
+    {% if current_user.is_authenticated %}
+    <a href="{{ url_for('profile') }}" onclick="closeMobileMenu()">👤 My Journey</a>
+    {% if current_user.is_admin %}
+    <a href="{{ url_for('admin_dashboard') }}" onclick="closeMobileMenu()">⚡ Creator Dashboard</a>
+    {% endif %}
+    <a href="{{ url_for('signout') }}">↩ Sign Out</a>
+    {% else %}
+    <a href="{{ url_for('signin') }}" onclick="closeMobileMenu()">Sign In</a>
+    <a href="{{ url_for('signup') }}" onclick="closeMobileMenu()">Get Started →</a>
+    {% endif %}
+  </div>
+</div>
+<div class="mobile-menu-overlay" id="mobile-overlay" onclick="closeMobileMenu()"></div>
+
+<!-- FLASH MESSAGES -->
+{% with messages = get_flashed_messages(with_categories=true) %}
+{% if messages %}
+<div class="flash-container">
+  {% for cat, msg in messages %}
+  <div class="flash flash-{{ cat }}">
+    <span>{{ msg }}</span>
+    <button onclick="this.parentElement.remove()" style="background:none;border:none;color:inherit;cursor:pointer;font-size:16px;margin-left:12px;">×</button>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+{% endwith %}
+
+<!-- MAIN CONTENT -->
+<main id="main-content">{% block content %}{% endblock %}</main>
+
+<!-- FOOTER -->
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="footer-brand">
+      <a href="{{ url_for('index') }}" class="footer-logo">Ś<span>hloka</span></a>
+      <div class="footer-tagline">Ancient words. Timeless practice.</div>
+    </div>
+    <div class="footer-links">
+      {% for cat in categories %}
+      <a href="{{ url_for('category', slug=cat.slug) }}">{{ cat.icon }} {{ cat.name }}</a>
+      {% endfor %}
+    </div>
+    <div class="footer-right">
+      <div class="footer-copy">© 2025 SHLOKA. Built with 🙏</div>
+      {% if not current_user.is_authenticated %}
+      <a href="{{ url_for('signup') }}" class="btn btn-primary btn-sm" style="margin-top:8px;">Start Learning Free</a>
+      {% endif %}
+    </div>
+  </div>
+</footer>
+
+<script>
+// Avatar dropdown
+function toggleMenu(el) {
+  const d = document.getElementById('nav-dropdown');
+  d.classList.toggle('open');
+}
+document.addEventListener('click', function(e) {
+  if (!e.target.closest('.nav-avatar-wrap')) {
+    const d = document.getElementById('nav-dropdown');
+    if (d) d.classList.remove('open');
+  }
+});
+
+// Mobile menu
+function toggleMobileMenu() {
+  const m = document.getElementById('mobile-menu');
+  const o = document.getElementById('mobile-overlay');
+  const h = document.querySelector('.hamburger');
+  m.classList.toggle('open');
+  o.classList.toggle('open');
+  h.classList.toggle('open');
+  document.body.style.overflow = m.classList.contains('open') ? 'hidden' : '';
+}
+function closeMobileMenu() {
+  document.getElementById('mobile-menu').classList.remove('open');
+  document.getElementById('mobile-overlay').classList.remove('open');
+  document.querySelector('.hamburger').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// Navbar scroll effect
+window.addEventListener('scroll', () => {
+  document.getElementById('navbar').classList.toggle('scrolled', window.scrollY > 20);
+});
+
+// Flash message auto-dismiss
+setTimeout(() => {
+  document.querySelectorAll('.flash').forEach(f => {
+    f.style.transition = 'opacity 0.4s';
+    f.style.opacity = '0';
+    setTimeout(() => f.remove(), 400);
+  });
+}, 4000);
+
+// Global toast
+function showToast(msg, type='success') {
+  let t = document.getElementById('_global_toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = '_global_toast';
+    t.style.cssText = 'position:fixed;bottom:24px;right:24px;padding:13px 20px;border-radius:9px;font-size:13px;font-weight:600;z-index:9999;box-shadow:0 8px 28px rgba(0,0,0,0.5);transition:opacity .3s,transform .3s;display:flex;align-items:center;gap:8px;max-width:320px;';
+    document.body.appendChild(t);
+  }
+  t.style.background = type === 'error' ? 'var(--error-bg)' : 'var(--brand)';
+  t.style.color = type === 'error' ? 'var(--error)' : '#0A0A09';
+  t.style.border = type === 'error' ? '1px solid rgba(224,92,92,.4)' : 'none';
+  t.textContent = msg;
+  t.style.opacity = '1'; t.style.transform = 'translateY(0)';
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => { t.style.opacity='0'; t.style.transform='translateY(6px)'; }, 3000);
+}
+</script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}{{ cat.name }} | SHLOKA{% endblock %}
+
+{% block content %}
+
+<div class="cat-header">
+  <div class="cat-header-bg">{{ cat.icon }}</div>
+  <div class="chip" style="background:{{ cat.color_bg }};color:{{ cat.color_accent }};margin-bottom:12px;">
+    {{ cat.icon }} Scripture
+  </div>
+  <h1 style="color:var(--text1)">{{ cat.name }}</h1>
+  <div class="cat-accent-line" style="background:{{ cat.color_accent }};"></div>
+  <p class="cat-header-desc">{{ cat.description or '' }}</p>
+  <div class="cat-stats">
+    <span>{{ cat.total_chapters }} Chapters</span>
+    <span>·</span>
+    <span>{{ cat.total_shlokas }} Shlokas</span>
+  </div>
+
+  {% if current_user.is_authenticated %}
+  {% set total_cat = cat.total_shlokas %}
+  {% if total_cat > 0 %}
+  {% set done_cat = namespace(count=0) %}
+  {% for ch in chapters %}
+    {% if progress.get(ch.id) %}
+      {% set done_cat.count = done_cat.count + progress[ch.id].done %}
+    {% endif %}
+  {% endfor %}
+  <div style="margin-top:18px;max-width:400px">
+    <div style="font-size:12px;color:var(--text3);margin-bottom:7px;">
+      Your progress · {{ done_cat.count }} / {{ total_cat }} shlokas
+    </div>
+    <div class="prog-bar-bg">
+      <div class="prog-bar-fill" style="background:{{ cat.color_accent }};width:{{ ((done_cat.count / total_cat) * 100)|int }}%;"></div>
+    </div>
+  </div>
+  {% endif %}
+  {% endif %}
+</div>
+
+<div class="accordion">
+  {% if chapters %}
+  {% for ch in chapters %}
+  <div class="acc-item">
+    <div class="acc-header" onclick="toggleAcc({{ loop.index0 }})">
+      <div class="acc-num" style="background:{{ cat.color_bg }};color:{{ cat.color_accent }};">
+        {{ ch.chapter_number }}
+      </div>
+      <div class="acc-title">{{ ch.title }}</div>
+      <div class="acc-meta">
+        {{ ch.total_shlokas }} shlokas
+        {% if current_user.is_authenticated and progress.get(ch.id) %}
+        · {{ progress[ch.id].done }}/{{ progress[ch.id].total }} completed
+        {% endif %}
+      </div>
+      <div class="acc-chevron {% if loop.first %}open{% endif %}" id="chevron-{{ loop.index0 }}">▼</div>
+    </div>
+    <div class="acc-body {% if loop.first %}open{% endif %}" id="acc-body-{{ loop.index0 }}">
+      {% set shlokas_list = ch.shlokas | selectattr('is_published') | list %}
+      {% if shlokas_list %}
+      <div class="acc-grid">
+        {% for s in shlokas_list %}
+        {% include "_shloka_card.html" %}
+        {% endfor %}
+      </div>
+      {% else %}
+      <p style="font-size:13px;color:var(--text3);padding:10px 0;">No shlokas in this chapter yet.</p>
+      {% endif %}
+    </div>
+  </div>
+  {% endfor %}
+  {% else %}
+  <div style="padding:40px;text-align:center;color:var(--text3);">
+    <div style="font-size:40px;margin-bottom:14px;">📖</div>
+    <p>No chapters added to this scripture yet.</p>
+    {% if current_user.is_authenticated and current_user.is_admin %}
+    <a href="{{ url_for('admin_chapters', cat_id=cat.id) }}" class="btn btn-primary" style="margin-top:16px">+ Add Chapter</a>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+function toggleAcc(i) {
+  const body = document.getElementById('acc-body-' + i);
+  const chev = document.getElementById('chevron-' + i);
+  const open = body.classList.toggle('open');
+  chev.classList.toggle('open', open);
+}
+</script>
+{% endblock %}
